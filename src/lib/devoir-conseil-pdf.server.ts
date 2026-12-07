@@ -104,7 +104,8 @@ export async function genererPdfDevoirConseil(input: DevoirPdfInput): Promise<Ui
 
   const wrap = (text: string, f: PDFFont, size: number, maxWidth: number) => {
     const lines: string[] = [];
-    for (const paragraph of safe(text).split("\n")) {
+    // Découpage par ligne AVANT safe() : safe() supprime les retours à la ligne.
+    for (const paragraph of String(text ?? "").split("\n").map(safe)) {
       let line = "";
       for (const w of paragraph.split(/\s+/)) {
         const candidate = line ? `${line} ${w}` : w;
@@ -668,6 +669,112 @@ export async function genererPdfDevoirConseil(input: DevoirPdfInput): Promise<Ui
       { size: 8.5, color: MUTED, gap: 4 },
     );
 
+  }
+
+  /* FCI coparentalite : transmission du parent social vers l'enfant social.
+     Chiffres recalcules cote serveur a partir de la saisie du conseiller. */
+  const fci = c.fci_coparentalite ?? null;
+  if (fci && fci.saisie) {
+    const fs = fci.saisie;
+    const temp = Boolean(fs.temporaire_active && fs.duree_temporaire_ans > 0);
+    titreSection("Fiche de conseil et d'information - coparentalite");
+    para(
+      "Le parent social et l'enfant social n'ont aucun lien de filiation legal : sans solution, la transmission par succession est taxee a 60 %. " +
+        "L'assurance vie, hors succession, permet de payer ces droits ou de constituer un capital pour l'enfant. Les montants ci-dessous sont des simulations indicatives, non garanties.",
+      { size: 8.5, color: MUTED, gap: 6 },
+    );
+    kv("Parent social", `${fs.prenom_parent_social ? fs.prenom_parent_social + ", " : ""}${fs.age_parent_social} ans`);
+    kv("Enfant social", `${fs.prenom_enfant ? fs.prenom_enfant + ", " : ""}${fs.age_enfant} ans`);
+    kv("Patrimoine transmis par succession", euro(fs.patrimoine_transmis));
+    kv(
+      "Sans solution",
+      `${euro(fci.sans_solution?.droits_succession)} de droits de succession - l'enfant recoit ${euro(fci.sans_solution?.net_recu)}`,
+      { color: BAD },
+    );
+    kv(
+      "Assurance vie",
+      `${[fs.assureur_vie, fs.produit_vie].filter(Boolean).join(" - ") || "-"} : budget de ${euro(fs.budget_mensuel)} / mois` +
+        (fs.versement_initial > 0 ? `, versement initial ${euro(fs.versement_initial)}` : "") +
+        `, versements jusqu'a ${fs.age_fin_versements} ans, rendement net retenu ${fs.rendement_pct} % / an`,
+    );
+    if (temp) {
+      kv(
+        "Temporaire deces (option)",
+        `${euro(fs.capital_temporaire)}${fs.capital_temporaire_fin < fs.capital_temporaire ? ` degressif jusqu'a ${euro(fs.capital_temporaire_fin)}` : ""} pendant ${fs.duree_temporaire_ans} ans, ${euro2(fs.cotisation_temporaire_mensuelle)} / mois (inclus dans le budget)`,
+      );
+    }
+    const vie = fci.en_cas_de_vie ?? {};
+    kv(
+      `En cas de vie a ${vie.age} ans`,
+      `Assurance vie seule : ${euro(vie.assurance_vie_seule?.valeur)}` +
+        (vie.avec_temporaire
+          ? ` - avec temporaire : ${euro(vie.avec_temporaire.valeur)} (cout de la temporaire : ${euro(vie.ecart)})`
+          : ""),
+    );
+
+    const colsF = temp
+      ? [
+          { label: "Deces du parent a", w: 0.17 },
+          { label: "Age de l'enfant", w: 0.15 },
+          { label: "Assurance vie seule (net)", w: 0.23 },
+          { label: "Assurance vie + temporaire (net)", w: 0.25 },
+          { label: "Dont temporaire", w: 0.2 },
+        ]
+      : [
+          { label: "Deces du parent a", w: 0.25 },
+          { label: "Age de l'enfant", w: 0.25 },
+          { label: "Capital net recu", w: 0.25 },
+          { label: "Fiscalite assurance", w: 0.25 },
+        ];
+    const wF = colsF.map((col) => col.w * CONTENT);
+    const enteteF = () => {
+      page.drawRectangle({ x: MARGIN, y: y - 18, width: CONTENT, height: 18, color: INK });
+      let hx = MARGIN + 4;
+      colsF.forEach((col, i) => {
+        page.drawText(safe(col.label), { x: hx, y: y - 12, size: 7, font: bold, color: WHITE });
+        hx += wF[i]!;
+      });
+      y -= 18;
+    };
+    ensure(60);
+    y -= 4;
+    enteteF();
+    const scen: any[] = Array.isArray(fci.scenarios) ? fci.scenarios : [];
+    scen.forEach((sc, idx) => {
+      const a = sc.assurance_vie_seule ?? {};
+      const t = sc.avec_temporaire ?? null;
+      const rowH = 12;
+      if (y - rowH < PDF_FOOTER_HEIGHT + 20) {
+        ensure(rowH + 40);
+        enteteF();
+      }
+      if (idx % 2 === 1) page.drawRectangle({ x: MARGIN, y: y - rowH, width: CONTENT, height: rowH, color: SOFT });
+      const cells = temp
+        ? [`${a.age_parent} ans`, `${a.age_enfant} ans`, euro(a.capital_net), euro(t?.capital_net), euro(t?.capital_temporaire)]
+        : [`${a.age_parent} ans`, `${a.age_enfant} ans`, euro(a.capital_net), euro(a.fiscalite_assurance)];
+      let cx = MARGIN + 4;
+      cells.forEach((txt, i) => {
+        page.drawText(safe(txt), { x: cx, y: y - 8.5, size: 7.5, font: i === 3 && temp && (t?.capital_net ?? 0) > (a.capital_net ?? 0) ? bold : font, color: INK });
+        cx += wF[i]!;
+      });
+      y -= rowH;
+    });
+    y -= 6;
+    para(
+      "Capital net : apres prelevement de l'article 990 I (primes versees avant 70 ans, abattement de 152 500 EUR par beneficiaire) et droits de l'article 757 B (primes versees apres 70 ans). " +
+        "Les droits de succession sur le patrimoine restent dus : le capital d'assurance permet de les payer.",
+      { size: 8, color: MUTED, gap: 4 },
+    );
+    if (fci.vie_entiere) {
+      const ve = fci.vie_entiere;
+      encadre(
+        "Vie entiere - a titre d'information uniquement",
+        `Capital de ${euro(ve.capital)} pour ${euro2(ve.cotisation_mensuelle)} par mois jusqu'a ${ve.age_fin_cotisations} ans, soit ${euro(ve.total_cotisations)} de cotisations au total. ` +
+          "Solution couteuse, dont le prix augmente avec l'age : non recommandee en premiere intention. Les cotisations doivent s'arreter avant 70 ans (article 757 B au-dela).",
+      );
+    }
+    const alertesF: any[] = Array.isArray(fci.alertes) ? fci.alertes : [];
+    if (alertesF.length > 0) encadre("Points d'attention", alertesF.join("\n"));
   }
 
   /* Echeancier comparatif emprunteur : prelevement bancaire, assurance en place,

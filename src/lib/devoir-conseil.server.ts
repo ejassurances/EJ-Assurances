@@ -13,6 +13,12 @@ import { grillePourFamille, synthetiserGaranties, type ValeursGrille } from "@/l
 import { assuresDevoirConseil } from "@/lib/devoir-conseil-assures.server";
 import { echeancierDepuisRecueil } from "@/lib/echeancier-comparatif";
 import { calculerFraisCourtage } from "@/lib/frais-courtage";
+import {
+  MENTIONS_COPARENTALITE,
+  calculerFciCoparentalite,
+  estDossierCoparentalite,
+  textesFci,
+} from "@/lib/fci-coparentalite";
 
 export type DevoirConseilSaisie = {
   recommandation: string;
@@ -260,6 +266,17 @@ export async function envoyerDevoirConseil(
       ]
     : modele.mentionsLegales;
 
+  // Coparentalité (parent social → enfant social) : mentions propres à la FCI
+  // et calculs refaits côté serveur depuis la saisie enregistrée au recueil,
+  // jamais repris depuis l'écran.
+  const recueilDossier = (d.recueil_besoins ?? {}) as Record<string, unknown>;
+  const coparentalite = d.type_assurance === "epargne_retraite" && estDossierCoparentalite(recueilDossier);
+  const mentionsFinales = coparentalite ? [...mentionsLegales, ...MENTIONS_COPARENTALITE] : mentionsLegales;
+  const fciCoparentalite =
+    coparentalite && recueilDossier.fci_coparentalite
+      ? calculerFciCoparentalite(recueilDossier.fci_coparentalite)
+      : null;
+
   // Assurés, échéancier et frais de courtage : calculés une fois ici, jamais
   // repris tels quels depuis la saisie côté client pour le montant financier
   // (le frais de courtage n'est JAMAIS une valeur saisie à la main).
@@ -357,7 +374,10 @@ export async function envoyerDevoirConseil(
 
     modele: modele.branche,
     modele_libelle: modele.libelle,
-    mentions_legales: mentionsLegales,
+    /** FCI coparentalité : droits de succession, projections et comparaison avec / sans temporaire. */
+    fci_coparentalite: fciCoparentalite,
+
+    mentions_legales: mentionsFinales,
     offre_unique_catalogue: offreUniqueCatalogue,
     genere_le: new Date().toISOString(),
   };
@@ -522,6 +542,16 @@ export async function genererDevoirConseilAuto(
     economie_estimee: typeof d.economie_estimee === "number" ? d.economie_estimee : null,
     offreUnique,
   });
+
+  // Coparentalité : si la FCI est enregistrée, ses textes chiffrés remplacent
+  // les zones dynamiques génériques du modèle épargne.
+  if (d.type_assurance === "epargne_retraite" && recueil.fci_coparentalite) {
+    const t = textesFci(calculerFciCoparentalite(recueil.fci_coparentalite));
+    pre.exigences_client = t.exigences_client;
+    pre.recommandation = t.recommandation;
+    pre.motifs = t.motifs;
+    pre.mises_en_garde = t.mises_en_garde;
+  }
 
   const emprunteur = d.type_assurance === "emprunteur";
 
