@@ -25,6 +25,8 @@ import {
 } from "@/lib/commission-previsions";
 import { etatDelaiEnvoi } from "@/lib/devoir-conseil-delai";
 import { DocumentsPretPanel } from "@/components/documents-pret-panel";
+import { FciCoparentalitePanel } from "@/components/fci-coparentalite-panel";
+import type { TextesFci, FciCoparentaliteSaisie } from "@/lib/fci-coparentalite";
 
 type Devoir = {
   id: string;
@@ -689,6 +691,22 @@ export function DevoirConseilPanel({
     );
   };
 
+  /** FCI coparentalité : les textes calculés remplacent les zones dynamiques (toujours modifiables). */
+  const appliquerFci = (t: TextesFci, s: FciCoparentaliteSaisie) => {
+    setOpen(true);
+    setForm((f) => ({
+      ...f,
+      exigences_client: t.exigences_client,
+      recommandation: t.recommandation,
+      motifs: t.motifs,
+      mises_en_garde: t.mises_en_garde,
+      compagnie: f.compagnie || s.assureur_vie || "",
+      produit: f.produit || s.produit_vie || "",
+      cotisation_mensuelle: f.cotisation_mensuelle || String(s.budget_mensuel),
+    }));
+  };
+  const brancheEpargne = (branche || dossier?.type_assurance) === "epargne_retraite";
+
   const majOffre = (index: number, patch: Partial<OffreForm>) =>
     setOffres((list) => list.map((o, i) => (i === index ? { ...o, ...patch } : o)));
 
@@ -913,6 +931,16 @@ export function DevoirConseilPanel({
           vide. Revenez à l'étape « Étude et devis » pour déposer ou reprendre les devis, puis
           revenez ici.
         </p>
+      )}
+
+      {brancheEpargne && dossier && (
+        <div className="mt-4">
+          <FciCoparentalitePanel
+            dossierId={dossierId}
+            recueil={dossier.recueil_besoins}
+            onAppliquer={appliquerFci}
+          />
+        </div>
       )}
 
       {open && (
