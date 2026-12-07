@@ -1,6 +1,11 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { labelForBranche } from "@/lib/recueil-besoins-schemas";
-import { OPTIONS_DECISION, STATUT_OFFRE_LABEL, type OffreComparee, type StatutOffre } from "@/lib/devoir-conseil-modeles";
+import {
+  OPTIONS_DECISION,
+  STATUT_OFFRE_LABEL,
+  type OffreComparee,
+  type StatutOffre,
+} from "@/lib/devoir-conseil-modeles";
 import { COUVERTURE_LABEL, type LigneGarantie } from "@/lib/garanties-grille";
 import {
   PDF_FOOTER_HEIGHT,
@@ -9,7 +14,6 @@ import {
   referenceDocument,
 } from "@/lib/pdf-entete-pied";
 import { regrouperEcheancierParAnnee, type LigneVueEcheancier } from "@/lib/echeancier-comparatif";
-
 
 /**
  * Génération native du PDF du devoir de conseil (pdf-lib, JS pur — compatible
@@ -105,7 +109,9 @@ export async function genererPdfDevoirConseil(input: DevoirPdfInput): Promise<Ui
   const wrap = (text: string, f: PDFFont, size: number, maxWidth: number) => {
     const lines: string[] = [];
     // Découpage par ligne AVANT safe() : safe() supprime les retours à la ligne.
-    for (const paragraph of String(text ?? "").split("\n").map(safe)) {
+    for (const paragraph of String(text ?? "")
+      .split("\n")
+      .map(safe)) {
       let line = "";
       for (const w of paragraph.split(/\s+/)) {
         const candidate = line ? `${line} ${w}` : w;
@@ -123,7 +129,15 @@ export async function genererPdfDevoirConseil(input: DevoirPdfInput): Promise<Ui
 
   const para = (
     text: string,
-    opts: { size?: number; bold?: boolean; italic?: boolean; color?: typeof INK; gap?: number; x?: number; width?: number } = {},
+    opts: {
+      size?: number;
+      bold?: boolean;
+      italic?: boolean;
+      color?: typeof INK;
+      gap?: number;
+      x?: number;
+      width?: number;
+    } = {},
   ) => {
     const size = opts.size ?? 9.5;
     const f = opts.bold ? bold : opts.italic ? italic : font;
@@ -150,7 +164,12 @@ export async function genererPdfDevoirConseil(input: DevoirPdfInput): Promise<Ui
       color: INK,
     });
     y -= 17;
-    page.drawLine({ start: { x: MARGIN, y }, end: { x: A4[0] - MARGIN, y }, thickness: 0.8, color: GOLD });
+    page.drawLine({
+      start: { x: MARGIN, y },
+      end: { x: A4[0] - MARGIN, y },
+      thickness: 0.8,
+      color: GOLD,
+    });
     y -= 11;
   };
 
@@ -163,7 +182,13 @@ export async function genererPdfDevoirConseil(input: DevoirPdfInput): Promise<Ui
         y -= 13;
         ensure(15);
       }
-      page.drawText(l, { x: MARGIN + 160, y: y - 9.5, size: 9.5, font: bold, color: opts.color ?? INK });
+      page.drawText(l, {
+        x: MARGIN + 160,
+        y: y - 9.5,
+        size: 9.5,
+        font: bold,
+        color: opts.color ?? INK,
+      });
     });
     y -= 15;
   };
@@ -221,7 +246,7 @@ export async function genererPdfDevoirConseil(input: DevoirPdfInput): Promise<Ui
     offres.forEach((o, idx) => {
       const nom =
         [o.compagnie, o.produit].filter(Boolean).join(" - ") +
-        (o.formule ? ` (formule ${o.formule})` : "") || "-";
+          (o.formule ? ` (formule ${o.formule})` : "") || "-";
       const appreciation = STATUT_OFFRE_LABEL[o.statut as StatutOffre] ?? o.statut;
       const cell1 = wrap(nom, font, 8.5, widths[0]! - 12);
       const cell4 = wrap(
@@ -348,11 +373,8 @@ export async function genererPdfDevoirConseil(input: DevoirPdfInput): Promise<Ui
     y -= 10;
   };
 
-
-
   /* ---------------------- En-tête commun ---------------------- */
   y = dessinerEntete(page, { font, bold, margin: MARGIN });
-
 
   para("DEVOIR DE CONSEIL", { size: 14, bold: true });
   para(`Reference du document : ${referenceDocument(dos.reference, "DC")}`, {
@@ -378,7 +400,10 @@ export async function genererPdfDevoirConseil(input: DevoirPdfInput): Promise<Ui
   /* ---------------------- 2. Exigences ---------------------- */
   titreSection("Vos exigences et besoins");
   para(
-    String(conseil.exigences_client ?? "Exigences et besoins recueillis lors de l'entretien de decouverte."),
+    String(
+      conseil.exigences_client ??
+        "Exigences et besoins recueillis lors de l'entretien de decouverte.",
+    ),
     { gap: 4 },
   );
 
@@ -434,7 +459,8 @@ export async function genererPdfDevoirConseil(input: DevoirPdfInput): Promise<Ui
       const exigences: string[] = Array.isArray(a.exigences) ? a.exigences : [];
       if (exigences.length > 0) {
         para("Exigences et besoins propres a cet assure :", { size: 8.5, bold: true });
-        for (const e of exigences) para(`- ${e}`, { size: 8.5, x: MARGIN + 10, width: CONTENT - 10 });
+        for (const e of exigences)
+          para(`- ${e}`, { size: 8.5, x: MARGIN + 10, width: CONTENT - 10 });
         y -= 2;
       }
 
@@ -481,7 +507,9 @@ export async function genererPdfDevoirConseil(input: DevoirPdfInput): Promise<Ui
             .map((e) =>
               [
                 [e.compagnie, e.produit].filter(Boolean).join(" - "),
-                e.cotisation_mensuelle != null ? `${euro2(Number(e.cotisation_mensuelle))} /mois` : null,
+                e.cotisation_mensuelle != null
+                  ? `${euro2(Number(e.cotisation_mensuelle))} /mois`
+                  : null,
               ]
                 .filter(Boolean)
                 .join(" · "),
@@ -493,7 +521,6 @@ export async function genererPdfDevoirConseil(input: DevoirPdfInput): Promise<Ui
       y -= 8;
     }
   }
-
 
   /* ---------------------- 3. Offres comparées ---------------------- */
   const offres: OffreComparee[] = Array.isArray(conseil.offres) ? conseil.offres : [];
@@ -625,7 +652,9 @@ export async function genererPdfDevoirConseil(input: DevoirPdfInput): Promise<Ui
         thickness: 0.5,
         color: LINE,
       });
-      c1.forEach((t, i) => page.drawText(t, { x: MARGIN + 8, y: y - 14 - i * 11, size: 8.5, font, color: INK }));
+      c1.forEach((t, i) =>
+        page.drawText(t, { x: MARGIN + 8, y: y - 14 - i * 11, size: 8.5, font, color: INK }),
+      );
       c2.forEach((t, i) =>
         page.drawText(t, {
           x: MARGIN + widths[0]! + 8,
@@ -668,7 +697,6 @@ export async function genererPdfDevoirConseil(input: DevoirPdfInput): Promise<Ui
       "Ce releve est etabli d'apres les conditions generales et l'IPID du produit, verifies et valides par le cabinet.",
       { size: 8.5, color: MUTED, gap: 4 },
     );
-
   }
 
   /* FCI coparentalite : transmission du parent social vers l'enfant social.
@@ -683,7 +711,10 @@ export async function genererPdfDevoirConseil(input: DevoirPdfInput): Promise<Ui
         "L'assurance vie, hors succession, permet de payer ces droits ou de constituer un capital pour l'enfant. Les montants ci-dessous sont des simulations indicatives, non garanties.",
       { size: 8.5, color: MUTED, gap: 6 },
     );
-    kv("Parent social", `${fs.prenom_parent_social ? fs.prenom_parent_social + ", " : ""}${fs.age_parent_social} ans`);
+    kv(
+      "Parent social",
+      `${fs.prenom_parent_social ? fs.prenom_parent_social + ", " : ""}${fs.age_parent_social} ans`,
+    );
     kv("Enfant social", `${fs.prenom_enfant ? fs.prenom_enfant + ", " : ""}${fs.age_enfant} ans`);
     kv("Patrimoine transmis par succession", euro(fs.patrimoine_transmis));
     kv(
@@ -748,13 +779,31 @@ export async function genererPdfDevoirConseil(input: DevoirPdfInput): Promise<Ui
         ensure(rowH + 40);
         enteteF();
       }
-      if (idx % 2 === 1) page.drawRectangle({ x: MARGIN, y: y - rowH, width: CONTENT, height: rowH, color: SOFT });
+      if (idx % 2 === 1)
+        page.drawRectangle({ x: MARGIN, y: y - rowH, width: CONTENT, height: rowH, color: SOFT });
       const cells = temp
-        ? [`${a.age_parent} ans`, `${a.age_enfant} ans`, euro(a.capital_net), euro(t?.capital_net), euro(t?.capital_temporaire)]
-        : [`${a.age_parent} ans`, `${a.age_enfant} ans`, euro(a.capital_net), euro(a.fiscalite_assurance)];
+        ? [
+            `${a.age_parent} ans`,
+            `${a.age_enfant} ans`,
+            euro(a.capital_net),
+            euro(t?.capital_net),
+            euro(t?.capital_temporaire),
+          ]
+        : [
+            `${a.age_parent} ans`,
+            `${a.age_enfant} ans`,
+            euro(a.capital_net),
+            euro(a.fiscalite_assurance),
+          ];
       let cx = MARGIN + 4;
       cells.forEach((txt, i) => {
-        page.drawText(safe(txt), { x: cx, y: y - 8.5, size: 7.5, font: i === 3 && temp && (t?.capital_net ?? 0) > (a.capital_net ?? 0) ? bold : font, color: INK });
+        page.drawText(safe(txt), {
+          x: cx,
+          y: y - 8.5,
+          size: 7.5,
+          font: i === 3 && temp && (t?.capital_net ?? 0) > (a.capital_net ?? 0) ? bold : font,
+          color: INK,
+        });
         cx += wF[i]!;
       });
       y -= rowH;
@@ -829,7 +878,8 @@ export async function genererPdfDevoirConseil(input: DevoirPdfInput): Promise<Ui
     };
     ensure(60);
     enteteE();
-    const m2 = (n: number) => n.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const m2 = (n: number) =>
+      n.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const vue: LigneVueEcheancier[] = regrouperEcheancierParAnnee(lignesEch as never, 12);
     vue.forEach((v, idx) => {
       const rowH = 11;
@@ -837,15 +887,26 @@ export async function genererPdfDevoirConseil(input: DevoirPdfInput): Promise<Ui
         ensure(rowH + 40);
         enteteE();
       }
-      if (idx % 2 === 1) page.drawRectangle({ x: MARGIN, y: y - rowH, width: CONTENT, height: rowH, color: SOFT });
-      const dateCol = v.type === "mois" ? String(v.ligne.date).split("-").reverse().join("/") : `Annee ${v.annee} (${v.nb_mois} mois)`;
+      if (idx % 2 === 1)
+        page.drawRectangle({ x: MARGIN, y: y - rowH, width: CONTENT, height: rowH, color: SOFT });
+      const dateCol =
+        v.type === "mois"
+          ? String(v.ligne.date).split("-").reverse().join("/")
+          : `Annee ${v.annee} (${v.nb_mois} mois)`;
       const echeance = v.type === "mois" ? v.ligne.echeance : v.echeance;
       const assInit = v.type === "mois" ? v.ligne.assurance_initiale : v.assurance_initiale;
       const total = v.type === "mois" ? v.ligne.total_actuel : v.total_actuel;
       const assNouv = v.type === "mois" ? v.ligne.assurance_nouvelle : v.assurance_nouvelle;
       const diff = v.type === "mois" ? v.ligne.differentiel : v.differentiel;
       const economie = -diff;
-      const cells = [dateCol, m2(echeance), m2(assInit), m2(total), m2(assNouv), (economie < 0 ? "-" : "") + m2(Math.abs(economie))];
+      const cells = [
+        dateCol,
+        m2(echeance),
+        m2(assInit),
+        m2(total),
+        m2(assNouv),
+        (economie < 0 ? "-" : "") + m2(Math.abs(economie)),
+      ];
       let cx = MARGIN + 4;
       cells.forEach((t, i) => {
         page.drawText(safe(t), {
@@ -883,12 +944,20 @@ export async function genererPdfDevoirConseil(input: DevoirPdfInput): Promise<Ui
     kv("Frais de dossier", euro(fraisDossier));
     kv("Frais d'adhesion", euro(fraisAdhesion));
     y -= 4;
-    kv("Economie brute (cotisations seules)", (economieBrute < 0 ? "-" : "") + euro(Math.abs(economieBrute)), {
-      color: economieBrute < 0 ? BAD : OK,
-    });
-    kv("Economie nette (apres frais)", (economieNette < 0 ? "-" : "") + euro(Math.abs(economieNette)), {
-      color: economieNette < 0 ? BAD : OK,
-    });
+    kv(
+      "Economie brute (cotisations seules)",
+      (economieBrute < 0 ? "-" : "") + euro(Math.abs(economieBrute)),
+      {
+        color: economieBrute < 0 ? BAD : OK,
+      },
+    );
+    kv(
+      "Economie nette (apres frais)",
+      (economieNette < 0 ? "-" : "") + euro(Math.abs(economieNette)),
+      {
+        color: economieNette < 0 ? BAD : OK,
+      },
+    );
   }
 
   /* Comparatif avec le contrat actuel du client — uniquement a partir des grilles
@@ -922,7 +991,11 @@ export async function genererPdfDevoirConseil(input: DevoirPdfInput): Promise<Ui
         { size: 8.5, color: MUTED, gap: 4 },
       );
     } else {
-      para(String(cmp.motif ?? "Non disponible pour comparaison."), { size: 9, color: BAD, gap: 4 });
+      para(String(cmp.motif ?? "Non disponible pour comparaison."), {
+        size: 9,
+        color: BAD,
+        gap: 4,
+      });
       para(
         "Le cabinet ne compare que des garanties verifiees dans son propre referentiel : aucune equivalence n'est deduite d'un contrat similaire ni d'une source exterieure.",
         { size: 8.5, color: MUTED, gap: 4 },
@@ -943,7 +1016,10 @@ export async function genererPdfDevoirConseil(input: DevoirPdfInput): Promise<Ui
   /* ---------------------- 8. Accusé de remise ---------------------- */
   titreSection("Accuse de remise des documents d'information");
   const remis = [
-    { label: "Document d'information sur le produit d'assurance (IPID)", ok: conseil.ipid_remis !== false },
+    {
+      label: "Document d'information sur le produit d'assurance (IPID)",
+      ok: conseil.ipid_remis !== false,
+    },
     { label: "Conditions generales et tableau de garanties (CG)", ok: conseil.cg_remis !== false },
     { label: "Grille tarifaire / proposition d'assurance", ok: conseil.tarifs_remis !== false },
     { label: "Document d'entree en relation (DER)", ok: conseil.der_remis !== false },
@@ -987,7 +1063,8 @@ export async function genererPdfDevoirConseil(input: DevoirPdfInput): Promise<Ui
       borderWidth: 0.9,
       color: coche ? INK : WHITE,
     });
-    if (coche) page.drawText("X", { x: MARGIN + 1.8, y: y - 9.5, size: 7.5, font: bold, color: WHITE });
+    if (coche)
+      page.drawText("X", { x: MARGIN + 1.8, y: y - 9.5, size: 7.5, font: bold, color: WHITE });
     page.drawText(safe(opt.titre), {
       x: MARGIN + 16,
       y: y - 10,
@@ -1024,13 +1101,19 @@ export async function genererPdfDevoirConseil(input: DevoirPdfInput): Promise<Ui
     }
   } else {
     para(
-      signe || refuse ? "Reponse enregistree sans trace graphique." : "En attente de la reponse du client.",
+      signe || refuse
+        ? "Reponse enregistree sans trace graphique."
+        : "En attente de la reponse du client.",
       { size: 9, color: MUTED, gap: 2 },
     );
   }
-  kv("Statut", signe ? "Accepte et signe" : refuse ? "Refuse (option C)" : "En attente de reponse", {
-    color: signe ? OK : refuse ? BAD : INK,
-  });
+  kv(
+    "Statut",
+    signe ? "Accepte et signe" : refuse ? "Refuse (option C)" : "En attente de reponse",
+    {
+      color: signe ? OK : refuse ? BAD : INK,
+    },
+  );
   kv("Horodatage", dateHeureFr(input.signed_at ?? input.refuse_le));
   kv("Adresse IP", input.signed_ip ?? "-");
   kv("Empreinte SHA-256", (input.hash ?? "-").slice(0, 40) + (input.hash ? "..." : ""));

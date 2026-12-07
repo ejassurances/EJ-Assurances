@@ -9,7 +9,11 @@ import {
   modeleDevoirConseil,
   prefillDevoirConseil,
 } from "@/lib/devoir-conseil-modeles";
-import { grillePourFamille, synthetiserGaranties, type ValeursGrille } from "@/lib/garanties-grille";
+import {
+  grillePourFamille,
+  synthetiserGaranties,
+  type ValeursGrille,
+} from "@/lib/garanties-grille";
 import { assuresDevoirConseil } from "@/lib/devoir-conseil-assures.server";
 import { echeancierDepuisRecueil } from "@/lib/echeancier-comparatif";
 import { calculerFraisCourtage } from "@/lib/frais-courtage";
@@ -61,7 +65,6 @@ export type DevoirConseilSaisie = {
   tarifs_remis?: boolean;
   der_remis?: boolean;
 };
-
 
 /**
  * Garanties réellement couvertes par le produit retenu, depuis la grille
@@ -155,17 +158,18 @@ export async function comparatifContratActuel(
     .select("compagnie_nom, edition_annee, famille_code, grille_version, valeurs, valide")
     .eq("id", entreeId)
     .maybeSingle();
-  const e = data as
-    | {
-        compagnie_nom: string;
-        edition_annee: string | null;
-        famille_code: string | null;
-        grille_version: number | null;
-        valeurs: ValeursGrille | null;
-        valide: boolean;
-      }
-    | null;
-  if (!e) return indisponible("Non disponible pour comparaison : document du contrat actuel introuvable.");
+  const e = data as {
+    compagnie_nom: string;
+    edition_annee: string | null;
+    famille_code: string | null;
+    grille_version: number | null;
+    valeurs: ValeursGrille | null;
+    valide: boolean;
+  } | null;
+  if (!e)
+    return indisponible(
+      "Non disponible pour comparaison : document du contrat actuel introuvable.",
+    );
   contexte.compagnie_actuelle = e.compagnie_nom ?? compagnieDeclaree;
   contexte.edition_annee = e.edition_annee;
 
@@ -184,7 +188,11 @@ export async function comparatifContratActuel(
     const actuel = e.valeurs?.[g.code];
     const propose = valeursProduit[g.code];
     const detail = (v: typeof actuel) =>
-      [v?.plafond, v?.franchise ? `franchise ${v.franchise}` : null, v?.delai_carence ? `carence ${v.delai_carence}` : null]
+      [
+        v?.plafond,
+        v?.franchise ? `franchise ${v.franchise}` : null,
+        v?.delai_carence ? `carence ${v.delai_carence}` : null,
+      ]
         .filter(Boolean)
         .join(" · ") || null;
     return {
@@ -232,7 +240,8 @@ export async function envoyerDevoirConseil(
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const d = dossier as any;
-  if (!d.client_email) throw new Error("Le dossier n'a pas d'email client — renseignez-le d'abord.");
+  if (!d.client_email)
+    throw new Error("Le dossier n'a pas d'email client — renseignez-le d'abord.");
 
   // Délai de réflexion (16 h après signature de la lettre de mission) et
   // horaires d'ouverture : contrôlé côté serveur, uniquement pour un envoi réel.
@@ -250,8 +259,6 @@ export async function envoyerDevoirConseil(
     if (!etat.autorise) throw new Error(etat.motif ?? "Envoi non autorisé pour le moment.");
   }
 
-
-
   const modele = modeleDevoirConseil(d.type_assurance);
   const garanties = await garantiesValideesProduit(supabase, d.produit_id ?? null);
 
@@ -261,7 +268,9 @@ export async function envoyerDevoirConseil(
   const offreUniqueCatalogue = await catalogueOffreUnique(supabase, d.type_assurance ?? null);
   const mentionsLegales = offreUniqueCatalogue
     ? [
-        ...modele.mentionsLegales.filter((t) => !t.startsWith("Trois offres au moins ont été comparées")),
+        ...modele.mentionsLegales.filter(
+          (t) => !t.startsWith("Trois offres au moins ont été comparées"),
+        ),
         MENTION_OFFRE_UNIQUE,
       ]
     : modele.mentionsLegales;
@@ -270,8 +279,11 @@ export async function envoyerDevoirConseil(
   // et calculs refaits côté serveur depuis la saisie enregistrée au recueil,
   // jamais repris depuis l'écran.
   const recueilDossier = (d.recueil_besoins ?? {}) as Record<string, unknown>;
-  const coparentalite = d.type_assurance === "epargne_retraite" && estDossierCoparentalite(recueilDossier);
-  const mentionsFinales = coparentalite ? [...mentionsLegales, ...MENTIONS_COPARENTALITE] : mentionsLegales;
+  const coparentalite =
+    d.type_assurance === "epargne_retraite" && estDossierCoparentalite(recueilDossier);
+  const mentionsFinales = coparentalite
+    ? [...mentionsLegales, ...MENTIONS_COPARENTALITE]
+    : mentionsLegales;
   const fciCoparentalite =
     coparentalite && recueilDossier.fci_coparentalite
       ? calculerFciCoparentalite(recueilDossier.fci_coparentalite)
@@ -290,7 +302,11 @@ export async function envoyerDevoirConseil(
             type_cotisation: saisie.type_cotisation ?? null,
           },
           d.created_at ?? null,
-          { courtage: null, dossier: saisie.frais_dossier ?? null, adhesion: saisie.frais_adhesion ?? null },
+          {
+            courtage: null,
+            dossier: saisie.frais_dossier ?? null,
+            adhesion: saisie.frais_adhesion ?? null,
+          },
         )
       : null;
   const fraisCourtageResultat = echeancierBrut
@@ -307,7 +323,9 @@ export async function envoyerDevoirConseil(
       ? {
           ...echeancierBrut,
           frais_totaux: r2(
-            fraisCourtageResultat.montant + (saisie.frais_dossier ?? 0) + (saisie.frais_adhesion ?? 0),
+            fraisCourtageResultat.montant +
+              (saisie.frais_dossier ?? 0) +
+              (saisie.frais_adhesion ?? 0),
           ),
           economie_nette: r2(
             echeancierBrut.economie_brute -
@@ -338,7 +356,10 @@ export async function envoyerDevoirConseil(
       type_assurance: d.type_assurance,
     },
     recueil_besoins: d.recueil_besoins ?? {},
-    conseil: { ...saisie, frais_courtage: fraisCourtageResultat?.montant ?? saisie.frais_courtage ?? null },
+    conseil: {
+      ...saisie,
+      frais_courtage: fraisCourtageResultat?.montant ?? saisie.frais_courtage ?? null,
+    },
     garanties_produit: {
       famille_code: garanties.grille.familleCode,
       grille_version: garanties.grille.version,
@@ -370,7 +391,6 @@ export async function envoyerDevoirConseil(
      * calculés automatiquement (voir plus haut), jamais saisis à la main.
      */
     echeancier_comparatif: echeancierComparatif,
-
 
     modele: modele.branche,
     modele_libelle: modele.libelle,
@@ -409,10 +429,12 @@ export async function envoyerDevoirConseil(
     refuse_le: null,
   };
 
-
   let devoirId: string;
   if (existing && existing.statut !== "signe") {
-    const { error: upErr } = await supabase.from("devoirs_conseil").update(commun).eq("id", existing.id);
+    const { error: upErr } = await supabase
+      .from("devoirs_conseil")
+      .update(commun)
+      .eq("id", existing.id);
     if (upErr) throw new Error(upErr.message);
     devoirId = existing.id;
   } else {
@@ -421,7 +443,8 @@ export async function envoyerDevoirConseil(
       .insert({ ...commun, dossier_id: dossierId, created_by: userId })
       .select("id")
       .single();
-    if (insErr || !inserted) throw new Error(insErr?.message ?? "Erreur création du devoir de conseil");
+    if (insErr || !inserted)
+      throw new Error(insErr?.message ?? "Erreur création du devoir de conseil");
     devoirId = inserted.id;
   }
 
@@ -445,7 +468,8 @@ export async function envoyerDevoirConseil(
       reference: d.reference,
       link: appUrl("/espace/signer-devoir-conseil"),
       notesModification:
-        (existing as { notes_modification?: string | null } | null)?.notes_modification ?? undefined,
+        (existing as { notes_modification?: string | null } | null)?.notes_modification ??
+        undefined,
     },
     brevoParams: {
       PRENOM: String(d.client_nom ?? "").split(" ")[0] || d.client_nom,
@@ -454,8 +478,10 @@ export async function envoyerDevoirConseil(
       NOM_COMPAGNIE_RECOMMANDEE: saisie.compagnie ?? "",
     },
     replyTo: SITE.email,
-    liens: { client_id: (d as { client_id?: string | null }).client_id ?? null, dossier_id: dossierId },
-
+    liens: {
+      client_id: (d as { client_id?: string | null }).client_id ?? null,
+      dossier_id: dossierId,
+    },
   });
   if (!result.sent) throw new Error("Adresse en liste de suppression — envoi refusé");
 
@@ -468,7 +494,6 @@ export async function envoyerDevoirConseil(
   });
 
   return { id: devoirId, hash, envoye: true };
-
 }
 
 /**
@@ -484,7 +509,6 @@ export async function genererDevoirConseilAuto(
   userId: string,
   options?: { sansEnvoi?: boolean },
 ) {
-
   const { data: dossier, error } = await supabase
     .from("dossiers")
     .select(
@@ -495,16 +519,25 @@ export async function genererDevoirConseilAuto(
   if (error || !dossier) throw new Error("Dossier introuvable ou accès refusé");
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const d = dossier as any;
-  if (!d.client_email) throw new Error("Le dossier n'a pas d'email client — renseignez-le d'abord.");
+  if (!d.client_email)
+    throw new Error("Le dossier n'a pas d'email client — renseignez-le d'abord.");
 
   let compagnie: string | null = null;
   let produit: string | null = null;
   if (d.compagnie_id) {
-    const { data } = await supabase.from("compagnies").select("nom").eq("id", d.compagnie_id).maybeSingle();
+    const { data } = await supabase
+      .from("compagnies")
+      .select("nom")
+      .eq("id", d.compagnie_id)
+      .maybeSingle();
     compagnie = (data as { nom: string } | null)?.nom ?? null;
   }
   if (d.produit_id) {
-    const { data } = await supabase.from("produits").select("nom").eq("id", d.produit_id).maybeSingle();
+    const { data } = await supabase
+      .from("produits")
+      .select("nom")
+      .eq("id", d.produit_id)
+      .maybeSingle();
     produit = (data as { nom: string } | null)?.nom ?? null;
   }
   if (!compagnie || !produit) {
@@ -570,7 +603,6 @@ export async function genererDevoirConseilAuto(
     if (type === "CI") assiette = "capital_initial";
   }
 
-
   return envoyerDevoirConseil(
     supabase,
     dossierId,
@@ -606,7 +638,6 @@ export async function genererDevoirConseilAuto(
     },
     options,
   );
-
 }
 
 /**
@@ -638,7 +669,7 @@ export async function envoyerDevoirsConseilValidesDus(
   let echecs = 0;
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  for (const dc of ((data ?? []) as any[])) {
+  for (const dc of (data ?? []) as any[]) {
     try {
       const { data: lm } = await supabase
         .from("lettres_mission")
@@ -692,13 +723,21 @@ export async function envoyerDevoirsConseilValidesDus(
 
       await supabase
         .from("devoirs_conseil")
-        .update({ statut: "envoye", envoye_le: new Date().toISOString(), email_destinataire: destinataire })
+        .update({
+          statut: "envoye",
+          envoye_le: new Date().toISOString(),
+          email_destinataire: destinataire,
+        })
         .eq("id", dc.id);
-      await supabase.from("dossiers").update({ statut: "devoir_conseil_envoye" }).eq("id", dc.dossier_id);
+      await supabase
+        .from("dossiers")
+        .update({ statut: "devoir_conseil_envoye" })
+        .eq("id", dc.dossier_id);
       await supabase.from("dossier_etapes_historique").insert({
         dossier_id: dc.dossier_id,
         nouvelle_etape: "devoir_conseil_envoye",
-        commentaire: "Devoir de conseil validé envoyé automatiquement au client (délai de réflexion écoulé)",
+        commentaire:
+          "Devoir de conseil validé envoyé automatiquement au client (délai de réflexion écoulé)",
         par: dc.valide_par ?? null,
       });
       envoyes += 1;
